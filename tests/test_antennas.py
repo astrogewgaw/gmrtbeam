@@ -66,3 +66,11 @@ def test_changing_inputs_invalidates_caches(beam):
     assert beam.uvw.shape == (3, 3)
     with pytest.raises(ValueError):
         beam.gac = ["C00", "C07"]
+
+
+def test_public_api():
+    import gmrtbeam
+
+    assert gmrtbeam.GMRTBeam is GMRTBeam
+    assert set(gmrtbeam.__all__) <= set(dir(gmrtbeam))
+    assert isinstance(gmrtbeam.__version__, str)

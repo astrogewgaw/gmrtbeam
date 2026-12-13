@@ -17,13 +17,18 @@ from cyclopts import App, Group, Parameter
 from rich.console import Console
 from rich.table import Table as RichTable
 
+from gmrtbeam import __version__
 from gmrtbeam.core import BeamMode, GMRTBeam, mask2ants
 from gmrtbeam.fit import BeamFitter, FitModel
 from gmrtbeam.mosaic import Circle, Ellipse, GMRTMosaic, Hexagon, Region, TileMode
 
 console = Console()
 
-app = App(name="gmrtbeam", help="Simulate, fit and tile the tied-array beams of the GMRT.")
+app = App(
+    name="gmrtbeam",
+    help="Simulate, fit and tile the tied-array beams of the GMRT.",
+    version=__version__,
+)
 
 BEAM = Group("Beam", sort_key=0)
 OUTPUT = Group("Output", sort_key=2)
