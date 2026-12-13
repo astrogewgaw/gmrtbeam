@@ -378,9 +378,10 @@ class BeamFitter:
         plotbeam: bool = True,
         save: str | None = None,
         ax: uAxes | Axes | None = None,
+        color: str = "red",
         **kwargs,
     ) -> None:
-        """Plot the fitted ellipse, over the beam if `plotbeam` is set."""
+        """Plot the fitted ellipse (in `color`), over the beam if `plotbeam` is set."""
 
         def plotter(ax):
             if self.contour is None:
@@ -388,7 +389,7 @@ class BeamFitter:
             contour = cast(BeamEllipse, self.contour)
             if plotbeam:
                 self.beam.plot(ax=ax, show=False)
-            ax.plot(contour.x, contour.y, lw=2, color="red", label=self.model.capitalize())
+            ax.plot(contour.x, contour.y, lw=2, color=color, label=self.model.capitalize())
 
         if ax is None:
             fig = uplt.figure(width=3.5, height=3.5)
