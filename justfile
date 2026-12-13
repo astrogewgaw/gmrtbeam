@@ -5,6 +5,7 @@ alias d := docs
 alias c := clean
 alias i := install
 alias u := uninstall
+alias t := test
 
 
 # List available commands.
@@ -66,3 +67,10 @@ default:
 @docs:
     echo "Building docs for {{pkg}}..."
     sphinx-reload docs
+
+# Run the tests, the linter and the type checker.
+@test:
+    ruff check src tests
+    ruff format --check src tests
+    pyright src
+    pytest
