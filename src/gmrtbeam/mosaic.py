@@ -76,7 +76,14 @@ class Region(ABC):
 
     @abstractmethod
     def outline(self, npts: int = 360) -> tuple[np.ndarray, np.ndarray]:
-        """Points (x, y) along the boundary, in arcsec."""
+        """Points (x, y) along the boundary, in arcsec. NaNs separate disjoint pieces."""
+
+    def segments(self, npts: int = 360) -> list[tuple[np.ndarray, np.ndarray]]:
+        """The boundary as a list of closed pieces (x, y), e.g. both circles of an annulus."""
+        x, y = self.outline(npts)
+        breaks = np.flatnonzero(~np.isfinite(x))
+        pieces = np.split(np.arange(len(x)), breaks)
+        return [(x[i], y[i]) for i in (p[np.isfinite(x[p])] for p in pieces) if len(i) > 1]
 
     def to_dict(self) -> dict[str, Any]:
         """Return the region as a JSON-serialisable dictionary."""
@@ -697,9 +704,9 @@ class GMRTMosaic:
         beams.name = "BEAMS"
         fits.HDUList([primary, beams]).writeto(fn, overwrite=True)
 
-    def _regionsky(self) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, np.ndarray | None]:
+    def _regionsky(self) -> tuple[np.ndarray, np.ndarray, list[tuple[np.ndarray, np.ndarray]]]:
         """
-        ICRS RA and Dec (deg) of the beam centres, and of the tiled region's outline (or None).
+        ICRS RA and Dec (deg) of the beam centres, and of each piece of the region's outline.
 
         Region files are always written in ICRS, so that they overlay on images. Beams computed
         in apparent coordinates are transformed; the tiny change of position angle that
@@ -707,13 +714,12 @@ class GMRTMosaic:
         """
         coords = SkyCoord(self.coords.transform_to("icrs"))
         ra, dec = np.rad2deg(np.atleast_2d(lonlat(coords).T).T)
-        if self.region is None:
-            return ra, dec, None, None
-        x, y = self.region.outline(181)
-        ok = np.isfinite(x)
-        outline = SkyCoord(lm2sky(self.beam.coords, x[ok], y[ok]).transform_to("icrs"))
-        px, py = np.rad2deg(lonlat(outline))
-        return ra, dec, px, py
+        pieces = []
+        for x, y in [] if self.region is None else self.region.segments(181):
+            outline = SkyCoord(lm2sky(self.beam.coords, x, y).transform_to("icrs"))
+            px, py = np.rad2deg(lonlat(outline))
+            pieces.append((px, py))
+        return ra, dec, pieces
 
     def to_ds9(self, fn: str | Path) -> None:
         """
@@ -723,7 +729,7 @@ class GMRTMosaic:
         ``PA + 90°``.
         """
         tiled = cast(BeamEllipse, self.tiled or self.ellipse)
-        ra, dec, px, py = self._regionsky()
+        ra, dec, pieces = self._regionsky()
         angle = (tiled.pa_deg + 90.0) % 360.0
         lines = ["# Region file format: DS9", f"# gmrtbeam tiling of {len(ra)} beams", "icrs"]
         for i, (r, d) in enumerate(zip(ra, dec, strict=True)):
@@ -731,7 +737,7 @@ class GMRTMosaic:
                 f'ellipse({r:.8f},{d:.8f},{tiled.a / 2:.4f}",{tiled.b / 2:.4f}",{angle:.4f})'
                 f" # text={{{i}}}"
             )
-        if px is not None and py is not None:
+        for px, py in pieces:
             pts = ",".join(f"{a:.8f},{b:.8f}" for a, b in zip(px, py, strict=True))
             lines.append(f"polygon({pts}) # color=red")
         Path(fn).write_text("\n".join(lines) + "\n")
@@ -745,7 +751,7 @@ class GMRTMosaic:
         the CASA documentation and of astropy-regions' CRTF reader and writer.
         """
         tiled = cast(BeamEllipse, self.tiled or self.ellipse)
-        ra, dec, px, py = self._regionsky()
+        ra, dec, pieces = self._regionsky()
         lines = [
             "#CRTFv0",
             "global coord=ICRS, color=green",
@@ -756,7 +762,7 @@ class GMRTMosaic:
                 f"ellipse[[{r:.8f}deg, {d:.8f}deg], [{tiled.a / 2:.4f}arcsec, "
                 f"{tiled.b / 2:.4f}arcsec], {tiled.pa_deg:.4f}deg] label='{i}'"
             )
-        if px is not None and py is not None:
+        for px, py in pieces:
             pts = ", ".join(f"[{a:.8f}deg, {b:.8f}deg]" for a, b in zip(px, py, strict=True))
             lines.append(f"ann poly[{pts}] color=red")
         Path(fn).write_text("\n".join(lines) + "\n")
@@ -843,15 +849,18 @@ class GMRTMosaic:
                 )
             ax.scatter(*sky(X, Y), s=4, color="red", transform=transform)
             if self.region is not None:
-                rx, ry = self.region.outline()
-                ok = np.isfinite(rx)
-                ax.plot(
-                    *sky(rx[ok], ry[ok]),
-                    lw=2,
-                    color="r",
-                    transform=transform,
-                    label=rf"Tiled region, $R =$ {self.radius / 60:.2f}'",
-                )
+                for k, (rx, ry) in enumerate(self.region.segments()):
+                    ax.plot(
+                        *sky(rx, ry),
+                        lw=2,
+                        color="r",
+                        transform=transform,
+                        label=(
+                            rf"Tiled region, $R =$ {self.radius / 60:.2f}'"
+                            if k == 0
+                            else "_nolegend_"
+                        ),
+                    )
             if primarybeam:
                 circle = SphericalCircle(
                     (self.beam.ra, self.beam.dec),

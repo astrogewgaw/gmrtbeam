@@ -245,3 +245,16 @@ def test_region_files_parse_with_the_right_orientation(beam, tmp_path, fmt, fram
     assert center.separation(beam.coords).arcsec < 1e-6
     assert first.contains(SkyCoord(along.transform_to("icrs")), wcs)
     assert not first.contains(SkyCoord(across.transform_to("icrs")), wcs)
+
+
+def test_region_segments_and_annulus_regions(beam, tmp_path):
+    assert len(Circle(1.0).segments()) == 1
+    pieces = Annulus(1.0, 2.0).segments(90)
+    assert len(pieces) == 2
+    assert np.hypot(*pieces[0]) == pytest.approx(2.0) and np.hypot(*pieces[1]) == pytest.approx(1.0)
+    mosaic = GMRTMosaic(nbeams=None, beam=beam, ellipse=BeamEllipse(a=20.0, b=10.0))
+    mosaic.tile(region=Annulus(30.0, 80.0), mode="fixed")
+    mosaic.to_ds9(tmp_path / "a.reg")
+    mosaic.to_crtf(tmp_path / "a.crtf")
+    assert (tmp_path / "a.reg").read_text().count("polygon(") == 2
+    assert (tmp_path / "a.crtf").read_text().count("ann poly[") == 2
