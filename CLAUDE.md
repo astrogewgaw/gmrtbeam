@@ -25,7 +25,7 @@ src/gmrtbeam/
                 WCS, FITS, plots), lm2sky/sky2lm, make_wcs, primary beam
   fit.py        gaussian(), fitconic(), BeamEllipse, BeamFitter, BeamFitError, uvellipse
   mosaic.py     Region shapes (Circle, Ellipse, Hexagon, Polygon, Annulus), lattice(), GMRTMosaic
-                (tiling, coverage, FITS/DS9/JSON output, plot)
+                (tiling, coverage, FITS/DS9/CRTF/JSON output, plot)
   spotlight.py  Catalogue, infield_targets, spotlight_beams/write_spotlight, autotile
   cli.py        cyclopts CLI: gmrtbeam beam|fit|tile|auto
   __init__.py   re-exports the main classes and __version__
@@ -100,7 +100,8 @@ or `gmrtbeam auto ...`; `GMRTBeam.from_tgc(...)` builds the beam alone.
   `firstnull(f0)` = 1.22 λ/D (deg), the in-field search radius.
 - **Angles:** `BeamEllipse` has full axes `a ≥ b` (arcsec), `theta` = angle of the major axis
   counter-clockwise from +l (East) towards +m (North), in [0, π), and `pa_deg` (North through
-  East) = `(90 − θ) mod 180`. DS9 angles are `PA + 90`.
+  East) = `(90 − θ) mod 180`. DS9 angles are `PA + 90`; CRTF uses semi-axes and the PA itself. Region files are written in
+  ICRS (apparent beams are transformed).
 - **Fitting** (`BeamFitter.fit`) works in (l, m) only:
   - `gaussian`: lmfit 2D Gaussian (`theta` = angle of the `Wx` axis) on the main lobe above the
     isophote, started from the moments, converted to full axes at `isophot` via `2σ√(−2 ln L)`.

@@ -32,8 +32,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-test = ["pytest", "scipy"]
-dev = ["pytest", "scipy", "ruff", "pyright"]
+test = ["pytest", "scipy", "regions"]
+dev = ["pytest", "scipy", "regions", "ruff", "pyright"]
 
 [project.scripts]
 gmrtbeam = "gmrtbeam.cli:main"

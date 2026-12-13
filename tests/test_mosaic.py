@@ -3,8 +3,10 @@
 import astropy.units as u
 import numpy as np
 import pytest
+from astropy.coordinates import SkyCoord
 from astropy.io import fits
 
+from gmrtbeam.core import lm2sky, make_wcs
 from gmrtbeam.fit import BeamEllipse, BeamFitter
 from gmrtbeam.mosaic import (
     Annulus,
@@ -203,3 +205,43 @@ def test_maxradius(mosaic):
         X, _ = mosaic.tile(maxradius=0.05)
     assert mosaic.radius == pytest.approx(0.05 * mosaic.beam.hwhm * 60)
     assert 0 < len(X) < 5000
+
+
+@pytest.mark.parametrize("fmt", ["ds9", "crtf"])
+@pytest.mark.parametrize("frame", ["icrs", "apparent"])
+def test_region_files_parse_with_the_right_orientation(beam, tmp_path, fmt, frame):
+    """Read the region files back with astropy-regions, and check sizes and orientation."""
+    regions = pytest.importorskip("regions")
+    from gmrtbeam.core import GMRTBeam
+
+    beam = GMRTBeam(
+        f0=beam.f0,
+        rastr=beam.rastr,
+        decstr=beam.decstr,
+        datestr=beam.datestr,
+        timestr=beam.timestr,
+        gac=beam.gac,
+        frame=frame,
+    )
+    ellipse = BeamEllipse(a=40.0, b=10.0, theta=np.deg2rad(30.0))
+    mosaic = GMRTMosaic(nbeams=7, beam=beam, ellipse=ellipse)
+    mosaic.tile()
+    path = tmp_path / f"tiling.{fmt}"
+    getattr(mosaic, f"to_{fmt}")(path)
+    parsed = regions.Regions.read(path, format=fmt)
+    ellipses = [r for r in parsed if isinstance(r, regions.EllipseSkyRegion)]
+    assert len(ellipses) == 7
+    first = ellipses[0]
+    sizes = sorted([first.width.to_value(u.arcsec), first.height.to_value(u.arcsec)])
+    assert sizes == pytest.approx([10.0, 40.0], rel=1e-3)
+    # NOTE: Points along the major axis (θ = 30° from East towards North) must fall inside the
+    # parsed ellipse, and points along the minor axis at the same distance must not.
+    wcs = make_wcs(SkyCoord(beam.coords.transform_to("icrs")), beam.cellsize, beam.npix)
+    center = mosaic.coords[0]
+    along = lm2sky(beam.coords, *(15.0 * np.array([np.cos(ellipse.theta), np.sin(ellipse.theta)])))
+    across = lm2sky(
+        beam.coords, *(15.0 * np.array([-np.sin(ellipse.theta), np.cos(ellipse.theta)]))
+    )
+    assert center.separation(beam.coords).arcsec < 1e-6
+    assert first.contains(SkyCoord(along.transform_to("icrs")), wcs)
+    assert not first.contains(SkyCoord(across.transform_to("icrs")), wcs)

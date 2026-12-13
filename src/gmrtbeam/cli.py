@@ -238,6 +238,7 @@ def tile(
     table: Annotated[Path | None, Parameter(group=OUTPUT)] = None,
     fits: Annotated[Path | None, Parameter(group=OUTPUT)] = None,
     ds9: Annotated[Path | None, Parameter(group=OUTPUT)] = None,
+    crtf: Annotated[Path | None, Parameter(group=OUTPUT)] = None,
     plot: Annotated[Path | None, Parameter(group=OUTPUT)] = None,
     spotlight: Annotated[Path | None, Parameter(group=OUTPUT)] = None,
 ) -> int:
@@ -265,7 +266,9 @@ def tile(
     fits:
         Write the coverage map and the beam table to FITS.
     ds9:
-        Write DS9 regions.
+        Write DS9 regions (ICRS).
+    crtf:
+        Write CASA (CRTF) regions (ICRS).
     plot:
         Save a plot of the tiling.
     spotlight:
@@ -292,6 +295,8 @@ def tile(
         mosaic.to_fits(fits)
     if ds9:
         mosaic.to_ds9(ds9)
+    if crtf:
+        mosaic.to_crtf(crtf)
     if plot:
         mosaic.plot(show=False, save=str(plot))
     if spotlight:

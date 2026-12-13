@@ -24,7 +24,20 @@ def test_tile(tmp_path):
     out = tmp_path / "run.json"
     spot = tmp_path / "ra-dec_centers.txt"
     args = ["tile", *BEAM, "-n", "32", "-o", str(out), "--spotlight", str(spot)]
-    assert main([*args, "--ds9", str(tmp_path / "t.reg"), "--table", str(tmp_path / "t.ecsv")]) == 0
+    assert (
+        main(
+            [
+                *args,
+                "--ds9",
+                str(tmp_path / "t.reg"),
+                "--table",
+                str(tmp_path / "t.ecsv"),
+                "--crtf",
+                str(tmp_path / "t.crtf"),
+            ]
+        )
+        == 0
+    )
     assert out.exists() and len(spot.read_text().splitlines()) == 32
 
 

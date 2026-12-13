@@ -1,6 +1,6 @@
 # TODO
 
-Status as of 2026-12-13 (branch `dev`): every item is done except the unticked ones below.
+Status as of 2026-12-13 (branch `dev`): every item is done except the unticked one below.
 
 Features and improvements, roughly by priority. "(at)" marks features the original GMRT scripts in
 `refs/at` already have. "(mosaic)" marks features MOSAIC has. See `BUGS.md` for fixes; several of
@@ -79,9 +79,10 @@ the items below depend on those fixes being made first.
 
 ## I/O and plotting
 - [x] A sensible FITS output for the mosaic, e.g. a coverage image, plus a beam-centre table.
-- [x] Export DS9 region files of the tiled ellipses (mosaic): `GMRTMosaic.to_ds9`.
-- [ ] Export CRTF region files. Not done: the CRTF ellipse convention (semi- or full axes,
-      PA reference) still needs to be confirmed against the CASA specification.
+- [x] Export DS9 (as MOSAIC does) and CASA CRTF region files of the tiled ellipses:
+      `GMRTMosaic.to_ds9` and `to_crtf`, both in ICRS. The CRTF convention (semi-axes, PA of the
+      first axis North through East) follows the CASA docs and astropy-regions, and both files
+      are checked by reading them back with astropy-regions.
 - [x] Save and load a whole run (beam parameters, fit, tiling) as JSON/ASDF/HDF5 instead of
       pickles.
 - [x] Sky overlays for tiling plots: primary-beam circle, catalogue sources, in-field

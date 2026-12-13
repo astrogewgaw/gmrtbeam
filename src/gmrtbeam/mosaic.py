@@ -697,27 +697,68 @@ class GMRTMosaic:
         beams.name = "BEAMS"
         fits.HDUList([primary, beams]).writeto(fn, overwrite=True)
 
+    def _regionsky(self) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, np.ndarray | None]:
+        """
+        ICRS RA and Dec (deg) of the beam centres, and of the tiled region's outline (or None).
+
+        Region files are always written in ICRS, so that they overlay on images. Beams computed
+        in apparent coordinates are transformed; the tiny change of position angle that
+        precession causes across the field is ignored.
+        """
+        coords = SkyCoord(self.coords.transform_to("icrs"))
+        ra, dec = np.rad2deg(np.atleast_2d(lonlat(coords).T).T)
+        if self.region is None:
+            return ra, dec, None, None
+        x, y = self.region.outline(181)
+        ok = np.isfinite(x)
+        outline = SkyCoord(lm2sky(self.beam.coords, x[ok], y[ok]).transform_to("icrs"))
+        px, py = np.rad2deg(lonlat(outline))
+        return ra, dec, px, py
+
     def to_ds9(self, fn: str | Path) -> None:
-        """Write the tiled beam ellipses (and the region) as a DS9 region file."""
+        """
+        Write the tiled beam ellipses (and the region) as a DS9 region file, in ICRS.
+
+        DS9 takes semi-axes, and measures ellipse angles counter-clockwise from West, i.e.
+        ``PA + 90°``.
+        """
         tiled = cast(BeamEllipse, self.tiled or self.ellipse)
-        system = "icrs" if self.beam.frame == "icrs" else "fk5"
-        ra, dec = np.rad2deg(np.atleast_2d(lonlat(self.coords).T).T)
-        # NOTE: DS9 measures ellipse angles counter-clockwise from West, i.e. PA + 90°.
+        ra, dec, px, py = self._regionsky()
         angle = (tiled.pa_deg + 90.0) % 360.0
-        lines = ["# Region file format: DS9", f"# gmrtbeam tiling of {len(ra)} beams", system]
-        if self.beam.frame != "icrs":
-            lines.insert(2, "# NOTE: coordinates are apparent (of date), not J2000.")
+        lines = ["# Region file format: DS9", f"# gmrtbeam tiling of {len(ra)} beams", "icrs"]
         for i, (r, d) in enumerate(zip(ra, dec, strict=True)):
             lines.append(
                 f'ellipse({r:.8f},{d:.8f},{tiled.a / 2:.4f}",{tiled.b / 2:.4f}",{angle:.4f})'
                 f" # text={{{i}}}"
             )
-        if self.region is not None:
-            x, y = self.region.outline(181)
-            ok = np.isfinite(x)
-            px, py = np.rad2deg(lonlat(lm2sky(self.beam.coords, x[ok], y[ok])))
+        if px is not None and py is not None:
             pts = ",".join(f"{a:.8f},{b:.8f}" for a, b in zip(px, py, strict=True))
             lines.append(f"polygon({pts}) # color=red")
+        Path(fn).write_text("\n".join(lines) + "\n")
+
+    def to_crtf(self, fn: str | Path) -> None:
+        """
+        Write the tiled beam ellipses (and the region) as a CASA region text file, in ICRS.
+
+        A CRTF ellipse is ``ellipse[[x, y], [bmaj, bmin], pa]``, with semi-axes, and ``pa`` the
+        position angle of the first (major) axis, North through East. This is the convention of
+        the CASA documentation and of astropy-regions' CRTF reader and writer.
+        """
+        tiled = cast(BeamEllipse, self.tiled or self.ellipse)
+        ra, dec, px, py = self._regionsky()
+        lines = [
+            "#CRTFv0",
+            "global coord=ICRS, color=green",
+            f"# gmrtbeam tiling of {len(ra)} beams",
+        ]
+        for i, (r, d) in enumerate(zip(ra, dec, strict=True)):
+            lines.append(
+                f"ellipse[[{r:.8f}deg, {d:.8f}deg], [{tiled.a / 2:.4f}arcsec, "
+                f"{tiled.b / 2:.4f}arcsec], {tiled.pa_deg:.4f}deg] label='{i}'"
+            )
+        if px is not None and py is not None:
+            pts = ", ".join(f"[{a:.8f}deg, {b:.8f}deg]" for a, b in zip(px, py, strict=True))
+            lines.append(f"ann poly[{pts}] color=red")
         Path(fn).write_text("\n".join(lines) + "\n")
 
     def to_dict(self) -> dict[str, Any]:
