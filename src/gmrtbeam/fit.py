@@ -15,6 +15,7 @@ from typing import Any, Literal, cast
 
 import numpy as np
 import ultraplot as uplt
+from astropy.table import Table
 from lmfit import Model
 from matplotlib.axes import Axes
 from skimage.measure import find_contours, label, points_in_poly
@@ -309,6 +310,31 @@ class BeamFitter:
     ) -> dict[float, BeamEllipse]:
         """Fit the beam at several power levels. Leaves `contour` at the last level."""
         return {level: self.fit(isophot=level, **kwargs) for level in levels}
+
+    def lookup(
+        self,
+        levels: np.ndarray | list[float] | None = None,
+        **kwargs,
+    ) -> Table:
+        """
+        Fit the beam at many levels and tabulate the ellipses: an overlap → (a, b, θ) lookup
+        table, like the one MOSAIC builds from 33 contour levels. Levels at which the fit
+        fails are left out. Leaves `contour` as it was.
+        """
+        levels = np.linspace(0.1, 0.9, 33) if levels is None else np.asarray(levels)
+        contour, fallback = self.contour, self.fallback
+        rows = []
+        self.fallback = False
+        try:
+            for level in levels:
+                try:
+                    e = self.fit(isophot=float(level), **kwargs)
+                except BeamFitError:
+                    continue
+                rows.append((float(level), e.a, e.b, e.theta, e.pa_deg))
+        finally:
+            self.contour, self.fallback = contour, fallback
+        return Table(rows=rows, names=("level", "a", "b", "theta", "pa"))
 
     def _widened(self, beam: GMRTBeam, isophot: float, maxtries: int = 4) -> GMRTBeam:
         """

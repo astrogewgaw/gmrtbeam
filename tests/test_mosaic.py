@@ -195,3 +195,11 @@ def test_plot(mosaic, tmp_path):
     targets = SkyCoord([180.001], [30.001], unit="deg")
     mosaic.plot(show=False, save=str(tmp_path / "tiling.png"), targets=targets, sources=targets)
     assert (tmp_path / "tiling.png").exists()
+
+
+def test_maxradius(mosaic):
+    mosaic.nbeams = 5000
+    with pytest.warns(UserWarning, match="HWHM"):
+        X, _ = mosaic.tile(maxradius=0.05)
+    assert mosaic.radius == pytest.approx(0.05 * mosaic.beam.hwhm * 60)
+    assert 0 < len(X) < 5000

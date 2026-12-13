@@ -166,3 +166,13 @@ def test_fitconic(theta):
     assert _dangle(th, t) < 1e-6
     with pytest.raises(BeamFitError):
         fitconic(x[:4], y[:4])
+
+
+def test_lookup_table(fullbeam):
+    fullbeam.compute()
+    fitter = BeamFitter(fullbeam, model="elliptical")
+    table = fitter.lookup(levels=[0.5, 0.6, 0.7])
+    assert list(table["level"]) == [0.5, 0.6, 0.7]
+    assert np.all(np.diff(table["a"]) < 0)
+    assert fitter.contour is None and fitter.fallback
+    assert len(BeamFitter(fullbeam, model="moments").lookup()) > 20

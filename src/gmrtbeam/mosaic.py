@@ -362,6 +362,7 @@ class GMRTMosaic:
         mode: TileMode = "size",
         recenter: bool = True,
         isophot: float = 0.5,
+        maxradius: float | None = None,
     ) -> tuple[np.ndarray, np.ndarray]:
         """
         Tile a region with beams, store the beam centres in `grid` and return them.
@@ -382,12 +383,26 @@ class GMRTMosaic:
             Put one beam on the phase centre.
         isophot:
             The level at which to fit the beam, if `ellipse` is not given.
+        maxradius:
+            In ``"size"`` mode, the largest the region may grow, as a fraction of the primary
+            beam's HWHM. If `nbeams` beams need a larger region, the region is capped at this
+            size and filled with as many beams as fit (with a warning).
         """
         ellipse = self._ellipse(isophot)
         self.mode = mode
         match mode:
             case "size":
-                X, Y, region, tiled = self._tile_size(ellipse, region or Circle(1.0), recenter)
+                template = region or Circle(1.0)
+                X, Y, region, tiled = self._tile_size(ellipse, template, recenter)
+                limit = None if maxradius is None else maxradius * self.beam.hwhm * 60
+                if limit is not None and region.radius > limit:
+                    region = template.scaled(limit / template.radius)
+                    X, Y = self._fill(ellipse, region, recenter, self.nbeams)
+                    warnings.warn(
+                        f"Only {len(X)} of {self.nbeams} beams fit within {maxradius} × the "
+                        f"primary beam's HWHM.",
+                        stacklevel=2,
+                    )
             case "overlap":
                 if region is None:
                     raise ValueError("The 'overlap' mode needs a region.")
