@@ -7,6 +7,7 @@ overview.ipynb
 beams.ipynb
 fitting.ipynb
 mosaic.ipynb
+spotlight.ipynb
 cli
 api
 ```
