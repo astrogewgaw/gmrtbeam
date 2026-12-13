@@ -1,13 +1,13 @@
-from typing import cast, Literal
 from dataclasses import dataclass
+from typing import Literal, cast
 
 import numpy as np
-from lmfit import Model
 import ultraplot as uplt
 from cv2 import fitEllipse
+from lmfit import Model
 from matplotlib.axes import Axes
-from ultraplot.axes import Axes as uAxes
 from skimage.measure import find_contours
+from ultraplot.axes import Axes as uAxes
 
 from gmrtbeam.core import GMRTBeam
 
@@ -82,7 +82,7 @@ class BeamFitter:
             self.beam.compute()
             data = self.beam.data
         if data is not None:
-            npix, npix = data.shape
+            npix, _ = data.shape
             fovsize = self.beam.fovsize
             deltafov = fovsize / npix
             beamwidth = self.beam.size / deltafov
@@ -103,15 +103,15 @@ class BeamFitter:
 
                     model = Model(gaussian)
                     params = model.make_params(
-                        A=dict(value=A, min=0.0, max=1.0),
-                        Wx=dict(value=Wx, min=0.0, max=np.inf),
-                        Wy=dict(value=Wy, min=0.0, max=np.inf),
-                        theta=dict(value=theta, min=0.0, max=360.0),
-                        x0=dict(value=x0, min=0.0, max=2 * xside, vary=fix),
-                        y0=dict(value=y0, min=0.0, max=2 * xside, vary=fix),
+                        A={"value": A, "min": 0.0},
+                        Wx={"value": Wx, "min": 0.0},
+                        Wy={"value": Wy, "min": 0.0},
+                        theta={"value": theta, "min": -90.0, "max": 90.0},
+                        x0={"value": x0, "min": 0.0, "max": 2 * xside, "vary": fix},
+                        y0={"value": y0, "min": 0.0, "max": 2 * yside, "vary": fix},
                     )
 
-                    result = model.fit(cutout, params, xy=xy)
+                    result = model.fit(cutout, params, xy=xy, method="least_squares")
                     bestvals = result.best_values
 
                     theta = bestvals["theta"]
@@ -126,18 +126,16 @@ class BeamFitter:
                         theta = theta - 180.0 if theta > 180.0 else theta
                     else:
                         b, a = Wx, Wy
-                    t = theta + 90
+                    t = theta
                     a = 2 * a * np.sqrt(-np.log(isophot) * 2)
                     b = 2 * b * np.sqrt(-np.log(isophot) * 2)
                     self.contour = BeamEllipse.new(
-                        a=a,
-                        b=b,
                         t=t,
-                        x0=x0 - npix / 2,
-                        y0=y0 - npix / 2,
+                        a=a * deltafov * 3600,
+                        b=b * deltafov * 3600,
+                        x0=(x0 - npix / 2) * deltafov * 3600,
+                        y0=(y0 - npix / 2) * deltafov * 3600,
                     )
-                    self.contour.x = self.contour.x * np.rad2deg(deltafov) * 3600
-                    self.contour.y = self.contour.y * np.rad2deg(deltafov) * 3600
 
                 case "elliptical":
                     params = (0, 0), (-1, -1), 0
@@ -161,14 +159,12 @@ class BeamFitter:
                     if found:
                         (x0, y0), (b, a), t = params
                         self.contour = BeamEllipse.new(
-                            a=a,
-                            b=b,
                             t=t,
-                            x0=x0 - npix / 2,
-                            y0=y0 - npix / 2,
+                            a=a * deltafov * 3600,
+                            b=b * deltafov * 3600,
+                            x0=(x0 - npix / 2) * deltafov * 3600,
+                            y0=(y0 - npix / 2) * deltafov * 3600,
                         )
-                        self.contour.x = self.contour.x * np.rad2deg(deltafov) * 3600
-                        self.contour.y = self.contour.y * np.rad2deg(deltafov) * 3600
 
     def plot(
         self,
@@ -192,12 +188,12 @@ class BeamFitter:
 
         if ax is None:
             if self.contour is not None:
-                fig = getattr(uplt, "figure")(width=3.5, height=3.5)
+                fig = uplt.figure(width=3.5, height=3.5)
                 ax = cast(uAxes, fig.subplot())
                 plotter(ax)
                 ax.legend(loc="upper right", ncol=1)
                 if show:
-                    getattr(uplt, "show")()
+                    uplt.show()
                 if save is not None:
                     fig.savefig(save, dpi=kwargs.get("dpi", 150))
         else:

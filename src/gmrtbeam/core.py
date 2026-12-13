@@ -1,23 +1,25 @@
-from pathlib import Path
-from enum import auto, Enum
+from dataclasses import dataclass, field
 from datetime import datetime
+from enum import Enum, auto
 from functools import cached_property
-from dataclasses import field, dataclass
-from itertools import permutations, combinations
+from itertools import combinations, permutations
+from pathlib import Path
+from typing import cast
 
-import pytz
+import astropy.constants as consts
+import matplotlib.pyplot as plt
 import numpy as np
+import pytz
 import ultraplot as uplt
-from astropy.wcs import WCS
+from astropy.coordinates import EarthLocation, Latitude, Longitude, SkyCoord
 from astropy.io import fits
 from astropy.time import Time
-import astropy.constants as cx
-import matplotlib.pyplot as plt
+from astropy.wcs import WCS
+from joblib import Parallel, delayed
 from matplotlib.axes import Axes
-from joblib import delayed, Parallel
+from matplotlib.cm import ScalarMappable
 from numpy.polynomial import Polynomial
 from ultraplot.axes import Axes as uAxes
-from astropy.coordinates import SkyCoord, Latitude, Longitude, EarthLocation
 
 # GMRT's antennas list.
 # NOTE: (1) The (x, y, z) coordinates are w.r.t. C02,
@@ -114,7 +116,7 @@ def xyz2uvw(xyz: np.ndarray, ha: float, dec: float, f0: float) -> np.ndarray:
                 ),
             ]
         ),
-        xyz * f0 * 1e6 / getattr(cx, "c").value,
+        xyz * f0 * 1e6 / consts.c.value,
     )
 
 
@@ -164,25 +166,25 @@ class GMRTBeam:
 
     @cached_property
     def ra(self) -> Longitude:
-        return getattr(self.coords, "ra")
+        return cast(Longitude, self.coords.ra)
 
     @cached_property
     def rarad(self) -> float:
-        return float(getattr(self.ra, "radian"))
+        return cast(float, float(cast(np.ndarray, self.ra.radian)))
 
     @cached_property
     def dec(self) -> Latitude:
-        return getattr(self.coords, "dec")
+        return cast(Latitude, self.coords.dec)
 
     @cached_property
     def decrad(self) -> float:
-        return float(getattr(self.dec, "radian"))
+        return cast(float, float(cast(np.ndarray, self.dec.radian)))
 
     @cached_property
     def ist(self) -> datetime:
         dt = [self.datestr, self.timestr]
         local = pytz.timezone("Asia/Kolkata")
-        return local.localize(datetime.strptime(" ".join(dt), "%d/%m/%y %H:%M:%S"))
+        return datetime.strptime(" ".join(dt), "%d/%m/%y %H:%M:%S").astimezone(local)
 
     @cached_property
     def utc(self) -> datetime:
@@ -194,7 +196,7 @@ class GMRTBeam:
 
     @cached_property
     def lst(self) -> float:
-        return float(getattr(self.time.sidereal_time(kind="mean"), "radian"))
+        return float(cast(np.ndarray, self.time.sidereal_time(kind="mean").radian))
 
     @cached_property
     def ha(self) -> float:
@@ -209,7 +211,7 @@ class GMRTBeam:
                     np.asarray(xyz),
                     f0=self.f0,
                     ha=self.ha,
-                    dec=getattr(self.dec, "radian"),
+                    dec=float(cast(np.ndarray, self.dec.radian)),
                 ),
             }
             for name, xyz in GMRTANTS.items()
@@ -244,13 +246,11 @@ class GMRTBeam:
 
     @cached_property
     def baselines(self) -> dict[str, float]:
-        return {"-".join([A, B]): float(self.baseline(A, B)) for A, B in self.basepairs}
+        return {f"{A}-{B}": float(self.baseline(A, B)) for A, B in self.basepairs}
 
     @cached_property
     def allbaselines(self) -> dict[str, float]:
-        return {
-            "-".join([A, B]): float(self.baseline(A, B)) for A, B in self.allbasepairs
-        }
+        return {f"{A}-{B}": float(self.baseline(A, B)) for A, B in self.allbasepairs}
 
     def phase(self, A: str, B: str) -> float:
         uA, vA, _ = self.allantennas[A]["uvw"]
@@ -261,11 +261,11 @@ class GMRTBeam:
 
     @cached_property
     def phases(self) -> dict[str, float]:
-        return {"-".join([A, B]): float(self.phase(A, B)) for A, B in self.basepairs}
+        return {f"{A}-{B}": float(self.phase(A, B)) for A, B in self.basepairs}
 
     @cached_property
     def allphases(self) -> dict[str, float]:
-        return {"-".join([A, B]): float(self.phase(A, B)) for A, B in self.allbasepairs}
+        return {f"{A}-{B}": float(self.phase(A, B)) for A, B in self.allbasepairs}
 
     @cached_property
     def size(self) -> float:
@@ -273,11 +273,11 @@ class GMRTBeam:
         for A, B in self.antpairs:
             if maxbline < (baseline := self.baseline(A, B)):
                 maxbline = baseline
-        return float(1.0 / maxbline)
+        return np.rad2deg(float(1.0 / maxbline))
 
     @cached_property
     def fovsize(self) -> float:
-        return (10 if getattr(self.dec, "dms")[0] > -20.0 else 30) * self.size
+        return (10 if self.dec.dms[0] > -20.0 else 30) * self.size
 
     @cached_property
     def cellsize(self) -> float:
@@ -289,7 +289,7 @@ class GMRTBeam:
 
     @cached_property
     def wcs(self) -> WCS:
-        dra = ddec = np.rad2deg(self.fovsize) / self.npix
+        dra = ddec = self.fovsize / self.npix
         dra = -dra
         return WCS(
             {
@@ -315,11 +315,11 @@ class GMRTBeam:
     @cached_property
     def hwhm(self) -> float:
         f0 = self.f0 / 1e3
-        if 0.120 <= f0 and f0 < 0.250:
+        if 0.120 <= f0 < 0.250:
             hwhm = (np.sqrt(GMRTBMPOLYS[2].roots()[0]) / f0).real
-        elif 0.250 <= f0 and f0 < 0.500:
+        elif 0.250 <= f0 < 0.500:
             hwhm = (np.sqrt(GMRTBMPOLYS[3].roots()[0]) / f0).real
-        elif 0.550 <= f0 and f0 < 0.850:
+        elif 0.550 <= f0 < 0.850:
             hwhm = (np.sqrt(GMRTBMPOLYS[4].roots()[0]) / f0).real
         elif 1.0 <= f0 < 1.460:
             hwhm = (np.sqrt(GMRTBMPOLYS[5].roots()[0]) / f0).real
@@ -351,10 +351,9 @@ class GMRTBeam:
             for ii in np.arange(bsl.size):
                 R = np.asarray([np.cos(phz[ii]), np.sin(phz[ii])])
                 if np.abs(np.dot(R, R0)) < maxdot:
-                    if minbsl < bsl[ii]:
-                        minbsl = bsl[ii]
+                    minbsl = max(minbsl, bsl[ii])
             maxdot = maxdot + 0.05
-        minbsl = 0.1 * maxbsl if minbsl < 0.1 * maxbsl else minbsl
+        minbsl = max(minbsl, 0.1 * maxbsl)
 
         x = np.zeros(360)
         y = np.zeros(360)
@@ -371,9 +370,10 @@ class GMRTBeam:
         beamgrid = np.ndarray((self.npix, self.npix), dtype=np.float32)
 
         def _(i):
-            ll = (-0.5 * self.fovsize) + (i * (self.fovsize / self.npix))
+            fovsize = np.deg2rad(self.fovsize)
+            ll = (-0.5 * fovsize) + (i * (fovsize / self.npix))
             for j in np.arange(self.npix):
-                mm = (-0.5 * self.fovsize) + (j * (self.fovsize / self.npix))
+                mm = (-0.5 * fovsize) + (j * (fovsize / self.npix))
                 nn = np.sqrt(1 - ll**2 - mm**2)
                 match self.mode:
                     case BeamMode.PA:
@@ -396,7 +396,7 @@ class GMRTBeam:
                         beamgrid[j][i] = z
 
         Parallel(
-            njobs=-1,
+            n_jobs=-1,
             verbose=0,
             return_as="list",
             require="sharedmem",
@@ -414,7 +414,7 @@ class GMRTBeam:
     ) -> None:
         def plotter(ax):
             if self.data is not None:
-                side = np.rad2deg(self.fovsize) * 3600
+                side = self.fovsize * 3600
                 l0, l1 = -side / 2, side / 2
                 m0, m1 = -side / 2, side / 2
                 hm = ax.imshow(
@@ -435,10 +435,10 @@ class GMRTBeam:
 
         if ax is None:
             if self.data is not None:
-                fig = getattr(uplt, "figure")(width=3.5, height=3.5)
+                fig = uplt.figure(width=3.5, height=3.5)
                 plotter(fig.subplot())
                 if show:
-                    getattr(uplt, "show")()
+                    uplt.show()
                 if save is not None:
                     fig.savefig(save, dpi=kwargs.get("dpi", 150))
         else:
@@ -462,10 +462,10 @@ class GMRTBeam:
                 )
 
         if ax is None:
-            fig = getattr(uplt, "figure")(width=3.5, height=3.5)
+            fig = uplt.figure(width=3.5, height=3.5)
             plotter(fig.subplot())
             if show:
-                getattr(uplt, "show")()
+                uplt.show()
             if save is not None:
                 fig.savefig(save, dpi=kwargs.get("dpi", 150))
         else:
@@ -498,9 +498,9 @@ class GMRTBeam:
                 fig = plt.figure(figsize=(4, 4))
                 ax = fig.add_subplot(projection=self.wcs)
                 hm = plotter(ax)
-                fig.colorbar(hm)
+                fig.colorbar(cast(ScalarMappable, hm))
                 if show:
-                    getattr(uplt, "show")()
+                    uplt.show()
                 if save is not None:
                     fig.savefig(save, dpi=kwargs.get("dpi", 150))
         else:

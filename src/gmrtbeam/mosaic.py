@@ -1,19 +1,19 @@
-from pathlib import Path
 from dataclasses import dataclass
 from functools import cached_property
+from pathlib import Path
 
+import astropy.units as u
+import matplotlib.pyplot as plt
 import numpy as np
 import ultraplot as uplt
-import astropy.units as u
-from astropy.wcs import WCS
 from astropy.io import fits
-import matplotlib.pyplot as plt
+from astropy.visualization.wcsaxes import SphericalCircle
+from astropy.wcs import WCS
 from matplotlib.axes import Axes
 from ultraplot.axes import Axes as uAxes
-from astropy.visualization.wcsaxes import SphericalCircle
 
 from gmrtbeam.core import GMRTBeam
-from gmrtbeam.fit import BeamFitter, BeamEllipse
+from gmrtbeam.fit import BeamEllipse, BeamFitter
 
 
 @dataclass
@@ -21,6 +21,7 @@ class GMRTMosaic:
     nbeams: int
     beam: GMRTBeam
     fitter: BeamFitter
+    farea: float = 0.0
     radius: float = 0.0
     ellipse: BeamEllipse | None = None
     center: tuple[float, float] = (0.0, 0.0)
@@ -145,14 +146,16 @@ class GMRTMosaic:
                             dgrid = dgrid0
                             R = float(np.sqrt(farea)) * R
                     else:
-                        if farea > areausage:
-                            if Nopt > ntmax:
-                                Ropt = R
-                                ntmax = Nopt
-                        if Nopt >= nt0:
-                            if (farea > areausage) and (Nopt >= beamusage * n):
-                                inconverge = True
-                                break
+                        if farea > areausage and Nopt > ntmax:
+                            Ropt = R
+                            ntmax = Nopt
+                        if (
+                            Nopt >= nt0
+                            and (farea > areausage)
+                            and (Nopt >= beamusage * n)
+                        ):
+                            inconverge = True
+                            break
                         if increase and (Nopt > 0.7 * n):
                             dgrid = 0.9 * dgrid
                         else:
@@ -192,11 +195,11 @@ class GMRTMosaic:
                 Nopt = N
             else:
                 X, Y = x, y
-            farea = Nopt * (self.ellipse.a * self.ellipse.b) / (4 * R * R)
 
             self.radius = R
             self.grid = (X, Y)
             self.center = (X0, Y0)
+            self.farea = Nopt * (self.ellipse.a * self.ellipse.b) / (4 * R * R)
 
     def plot(
         self,
@@ -213,16 +216,16 @@ class GMRTMosaic:
                         x * u.arcsecond,
                         y * u.arcsecond,
                     )
-                    ctrra = getattr(ctrcoords, "ra")
-                    ctrdec = getattr(ctrcoords, "dec")
+                    ctrra = ctrcoords.ra
+                    ctrdec = ctrcoords.dec
                     ax.scatter(ctrra, ctrdec, color="red", transform=transform)
 
                     ellcoords = self.beam.coords.spherical_offsets_by(
                         (self.ellipse.x + x) * u.arcsecond,
                         (self.ellipse.y + y) * u.arcsecond,
                     )
-                    ellra = getattr(ellcoords, "ra")
-                    elldec = getattr(ellcoords, "dec")
+                    ellra = ellcoords.ra
+                    elldec = ellcoords.dec
                     ax.plot(
                         ellra,
                         elldec,
@@ -271,7 +274,7 @@ class GMRTMosaic:
                 unique_lines = [legend[x] for x in unique_labels]
                 ax.legend(unique_lines, unique_labels, loc="upper right", ncol=1)
                 if show:
-                    getattr(uplt, "show")()
+                    uplt.show()
                 if save is not None:
                     fig.savefig(save, dpi=kwargs.get("dpi", 150))
         else:
