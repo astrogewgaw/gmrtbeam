@@ -10,6 +10,40 @@ broken feature. **Low** means robustness or cosmetic problems.
 
 Each bug lists **possible fixes**. Where there are several, the recommended one comes first.
 
+## Status (2026-12-13, branch `dev`)
+
+Every bug below has been fixed; the original descriptions are kept for reference. Each fix has a
+test in `tests/`.
+
+| # | Fix |
+|---|-----|
+| 1 | Gaussian fitted on a proper mesh, in (l, m), starting from the image moments (A + C). |
+| 2 | `zoneinfo`; `pytz` dropped; `obstime` accepts `Time`, `datetime`, Unix time or ISO (A). |
+| 3 | 30 real antennas; `GMRTMASKORDER` for masks; placeholders and unknown names rejected (A + C). |
+| 4 | PA is `\|Σ w e^{iφ}\|²`; PC is `(PA − IA)/2`; `data` is documented as power (A + B). |
+| 5 | Columns increase westward; `pix2lm`/`lm2pix`; no `invert_xaxis` on WCS axes (A). |
+| 6 | One convention on `BeamEllipse` (θ from East towards North, `pa_deg`); round-trip tests. |
+| 7 | Mosaic WCS in arcsec, fixed `NPIX`, not cached; shared `make_wcs` (A + B). |
+| 8 | Vectorised lattice; exactly N beams nearest the centre (B). |
+| 9 | IA is the primary-beam pattern; unknown modes raise; no uninitialised memory (A). |
+| 10 | Contour enclosing the peak, ordered axes, short contours skipped, `BeamFitError`, OpenCV dropped. |
+| 11 | Odd grids centred on a pixel; `CRPIX = (npix + 1)/2` (A). |
+| 12 | `fixcenter`, with `"vary": not fixcenter` (A). |
+| 13 | Explicit root selection; `GMRTBANDS` table; `pbradius`, `primarybeam`. |
+| 14 | Nearest band with a warning between bands; errors in MHz (B). |
+| 15 | Changing an input invalidates cached properties and the beam (B). |
+| 16 | `GMRTANTNAMES` is a tuple; `gac` defaults to a fresh list. |
+| 17 | `PC` keys removed; one WCS builder. |
+| 18 | HA and Dec of date from astropy's `HADec` chain; `frame="apparent"` for TGC input (A). |
+| 19 | `decrad > −20°`; `fovscale` parameter. |
+| 20 | `plotuv` needs no computed beam. |
+| 21 | Vectorised numpy kernel, chunked; joblib dropped (A). |
+| 22 | FITS: tiled-response map, plus a `BEAMS` table extension (A + B). |
+| 23 | First ellipse labelled, the rest `_nolegend_`. |
+| 24 | Cutout bounds clamped (A); main lobe touching the edge raises, or the field is widened. |
+| 25 | All notebooks, a CLI page and an API page in the toctree; notebooks re-executed. |
+| 26 | Nothing to do: the modules are committed as 644. |
+
 ## Suggested order of work
 
 1. **#2, #3, #12, #16, #19** are one-line fixes with no dependencies. Do them first.
