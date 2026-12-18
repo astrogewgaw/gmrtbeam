@@ -22,16 +22,16 @@ classifiers = [
 
 dependencies = [
   "numpy",
-  "pytz",
-  "rich",
   "lmfit",
-  "joblib",
-  "astropy",
+  "astropy>=5.2",
   "ultraplot",
   "matplotlib",
   "scikit-image",
-  "opencv-python",
 ]
+
+[project.optional-dependencies]
+test = ["pytest", "scipy", "regions"]
+dev = ["pytest", "scipy", "regions", "ruff", "pyright"]
 
 [project.urls]
 Source = "https://github.com/astrogewgaw/gmrtbeam"
@@ -46,6 +46,35 @@ packages = {find = {where = ["src"]}}
 
 [tool.setuptools_scm]
 write_to = "src/gmrtbeam/_version.py"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = [
+  "ignore:.*polar motions.*:astropy.utils.exceptions.AstropyWarning",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "RUF"]
+# NOTE: l and m are the standard names for direction cosines; Greek letters and primes are
+# deliberate in docstrings.
+ignore = ["E741", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B018"]
+
+[tool.pyright]
+include = ["src"]
+typeCheckingMode = "basic"
+# NOTE: astropy's attributes are typed loosely; these checks are mostly noise for it.
+reportAttributeAccessIssue = false
+reportOptionalMemberAccess = false
+reportArgumentType = false
+reportOperatorIssue = false
+reportCallIssue = false
 
 [tool.interrogate]
 verbose = 0

@@ -11,7 +11,7 @@ source_suffix = {
     ".rst": "restructuredtext",
 }
 
-extensions = extensions = [
+extensions = [
     "nbsphinx",
     "myst_parser",
     "sphinx_sitemap",
@@ -22,3 +22,8 @@ extensions = extensions = [
     "sphinx_autodoc_typehints",
     "sphinx.ext.autosectionlabel",
 ]
+
+# NOTE: Execute only notebooks without stored outputs, so the docs build stays fast.
+nbsphinx_execute = "auto"
+autodoc_member_order = "bysource"
+autosectionlabel_prefix_document = True
