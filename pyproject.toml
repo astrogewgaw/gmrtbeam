@@ -22,21 +22,16 @@ classifiers = [
 
 dependencies = [
   "numpy",
-  "rich",
   "lmfit",
   "astropy>=5.2",
   "ultraplot",
   "matplotlib",
   "scikit-image",
-  "cyclopts>=3",
 ]
 
 [project.optional-dependencies]
 test = ["pytest", "scipy", "regions"]
 dev = ["pytest", "scipy", "regions", "ruff", "pyright"]
-
-[project.scripts]
-gmrtbeam = "gmrtbeam.cli:main"
 
 [project.urls]
 Source = "https://github.com/astrogewgaw/gmrtbeam"

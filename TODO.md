@@ -67,6 +67,10 @@ the items below depend on those fixes being made first.
 - [x] Simulate the **tiled-beam response map** by summing the actual shifted PSFs, not ellipses.
 
 ## SPOTLIGHT integration
+
+These items, and the CLI, moved to [girih](https://github.com/astrogewgaw/girih) after
+commit `e0b091e`; gmrtbeam is now a pure library.
+
 - [x] **`tile2spotlight` writer**: `ra-dec_centers.txt` (`DEC_rad RA_rad idx`) with the
       16-node interleaving, the pointing beam at row 0, the 160 imaging beams, and the
       targeted/commensal modes (at).

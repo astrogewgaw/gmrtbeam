@@ -23,11 +23,3 @@
    :members:
    :member-order: bysource
 ```
-
-## SPOTLIGHT
-
-```{eval-rst}
-.. automodule:: gmrtbeam.spotlight
-   :members:
-   :member-order: bysource
-```
